@@ -12,6 +12,7 @@ import plotly.graph_objects as go
 import streamlit as st
 
 import procesamiento as proc
+import toner as tn
 
 # ----------------------------------------------------------------------------
 # Configuración y estilos
@@ -148,6 +149,30 @@ st.markdown(f"""
             font-size:12.5px; color:{AZUL_OSC}; }}
   .up-hint {{ font-size:11.5px; color:{GRIS_TXT}; text-align:center; margin-top:8px; }}
   .up-hint code {{ background:#E3ECF8; color:{AZUL_OSC}; padding:1px 5px; border-radius:4px; font-size:11px; }}
+  .up-sep {{ height:1px; background:#DCE3EC; margin:16px 0 6px; }}
+
+  /* Selector de vista (Papel / Tóner) */
+  .st-key-vista div[role="radiogroup"] {{ display:flex; flex-wrap:nowrap; gap:4px; background:#E3ECF8;
+      padding:4px; border-radius:10px; }}
+  .st-key-vista div[role="radiogroup"] label {{ flex:1; justify-content:center; margin:0 !important;
+      padding:7px 6px; border-radius:8px; cursor:pointer; transition:background .15s ease; }}
+  .st-key-vista div[role="radiogroup"] label > div:first-child {{ display:none; }}
+  .st-key-vista div[role="radiogroup"] label p {{ font-size:13px; font-weight:600; color:{AZUL_OSC}; }}
+  .st-key-vista div[role="radiogroup"] label:hover {{ background:#D3E1F3; }}
+  .st-key-vista div[role="radiogroup"] label:has(input:checked) {{ background:{AZUL_OSC};
+      box-shadow:0 2px 6px rgba(11,42,91,.25); }}
+  .st-key-vista div[role="radiogroup"] label:has(input:checked) p {{ color:#fff; }}
+
+  /* Tóner: barras de nivel en tablas HTML */
+  .nivel {{ display:flex; align-items:center; gap:8px; }}
+  .nivel .bar {{ flex:1; height:8px; background:#E6EAF0; border-radius:4px; overflow:hidden; min-width:60px; }}
+  .nivel .bar span {{ display:block; height:100%; border-radius:4px; }}
+  .nivel b {{ min-width:38px; text-align:right; font-size:13px; }}
+  table.tn {{ width:100%; border-collapse:collapse; font-size:13px; }}
+  table.tn th {{ background:#E9EEF5; color:{AZUL_OSC}; padding:7px 6px; font-weight:600; font-size:12px; text-align:left; }}
+  table.tn td {{ padding:7px 6px; border-bottom:1px solid #EEF1F5; vertical-align:middle; }}
+  table.tn td.num {{ text-align:right; white-space:nowrap; }}
+  table.tn .ip {{ font-size:11px; color:{GRIS_TXT}; }}
 </style>
 """, unsafe_allow_html=True)
 
@@ -334,24 +359,404 @@ def cargar(contenido: bytes):
     return d.entregas, d.ingreso_carta, d.ingreso_oficio
 
 
-with st.sidebar:
-    st.markdown("""<div class="up-hdr"><div class="ic">📂</div><div>
-        <div class="t">Cargar archivo</div>
-        <div class="s">Excel de entregas de papel</div></div></div>""", unsafe_allow_html=True)
-    archivo = st.file_uploader("Cargar Excel de entregas", type=["xlsx", "xlsm"],
-                               label_visibility="collapsed")
-    if archivo is None:
-        st.markdown("<div class='up-hint'>Usa el archivo <code>ENTREGA_PAPEL_*.xlsx</code></div>",
-                    unsafe_allow_html=True)
-    else:
-        st.markdown(f"<div class='up-ok'>✅ <span>Archivo cargado: <b>{archivo.size / 1024:,.0f} KB</b>"
-                    f"</span></div>".replace(",", "."), unsafe_allow_html=True)
+@st.cache_data(show_spinner="Leyendo archivo de tóner…")
+def cargar_toner(contenido: bytes):
+    d = tn.leer_excel(contenido)
+    return d.impresoras, d.lecturas, d.cortes
 
-if archivo is None:
+
+def encabezado(tit, sub, der=""):
     st.markdown(f"""<div class="hdr"><div style="display:flex;align-items:center">
-        <div class="ent">CONCEJO<br>DE BOGOTÁ D.C.</div><div><div class="tit">Gestión de Consumo de Papel</div>
-        <div class="sub">Mesa de Ayuda &nbsp;|&nbsp; Categoría: Suministrar papel</div></div></div></div>""",
+        <div class="ent">CONCEJO<br>DE BOGOTÁ D.C.</div><div><div class="tit">{tit}</div>
+        <div class="sub">{sub}</div></div></div><div class="der">{der}</div></div>""", unsafe_allow_html=True)
+
+
+def cargador(icono, tit, sub, clave, pista):
+    st.markdown(f"""<div class="up-hdr"><div class="ic">{icono}</div><div>
+        <div class="t">{tit}</div><div class="s">{sub}</div></div></div>""", unsafe_allow_html=True)
+    arch = st.file_uploader(tit, type=["xlsx", "xlsm"], label_visibility="collapsed", key=clave)
+    if arch is None:
+        st.markdown(f"<div class='up-hint'>{pista}</div>", unsafe_allow_html=True)
+    else:
+        st.markdown(f"<div class='up-ok'>✅ <span>Archivo cargado: <b>{fmt(arch.size / 1024)} KB</b>"
+                    f"</span></div>", unsafe_allow_html=True)
+    return arch
+
+
+def pie_lateral():
+    st.markdown("""<div class="side-foot"><b>Concejo de Bogotá</b><br>
+        <span style="color:#5B6B82">"Tecnología al servicio de la democracia"</span></div>""",
                 unsafe_allow_html=True)
+
+
+with st.sidebar:
+    vista = st.radio("Vista", ["📄 Papel", "🖨️ Tóner"], horizontal=True, key="vista",
+                     label_visibility="collapsed")
+    st.markdown("<div style='height:4px'></div>", unsafe_allow_html=True)
+    archivo = cargador("📂", "Archivo de papel", "Excel de entregas de papel", "up_papel",
+                       "Usa el archivo <code>ENTREGA_PAPEL_*.xlsx</code>")
+    st.markdown("<div class='up-sep'></div>", unsafe_allow_html=True)
+    archivo_toner = cargador("🖨️", "Archivo de tóner", "Contadores y consumibles de impresoras",
+                             "up_toner", "Usa el archivo <code>contadores_*.xlsx</code>")
+
+
+# ----------------------------------------------------------------------------
+# Pantalla de tóner e impresoras
+# ----------------------------------------------------------------------------
+def color_nivel(v, rojo=10, amarillo=25):
+    if pd.isna(v):
+        return "#9AA5B4"
+    return ROJO if v <= rojo else "#F2B705" if v <= amarillo else AZUL_CLARO if v <= 50 else VERDE
+
+
+def barra_nivel(v, rojo=10, amarillo=25):
+    if pd.isna(v):
+        return "<span style='color:#9AA5B4'>—</span>"
+    return (f"<div class='nivel'><div class='bar'><span style='width:{max(min(v, 100), 2):.0f}%;"
+            f"background:{color_nivel(v, rojo, amarillo)}'></span></div><b>{fmt(v)}%</b></div>")
+
+
+def fig_niveles(d: pd.DataFrame, col: str, rojo=10, amarillo=25, umbrales=True):
+    """Barras horizontales del nivel (%) por impresora, de menor a mayor."""
+    d = d.dropna(subset=[col]).sort_values([col, "paginas"], ascending=[False, True])
+    fig = go.Figure(go.Bar(
+        y=d["nombre"], x=d[col], orientation="h",
+        marker_color=[color_nivel(v, rojo, amarillo) for v in d[col]],
+        text=d[col].map(lambda v: f"{fmt(v)}%"), textposition="outside", cliponaxis=False,
+        customdata=d[["ip", "paginas"]].fillna(0).values,
+        hovertemplate="%{y}<br>IP %{customdata[0]}<br>Nivel: %{x:.0f}%<br>"
+                      "Páginas en el periodo: %{customdata[1]:,.0f}<extra></extra>"))
+    if umbrales:
+        for x, c in [(rojo, ROJO), (amarillo, "#F2B705")]:
+            fig.add_vline(x=x, line_dash="dot", line_color=c, opacity=.8)
+    fig.update_layout(showlegend=False, bargap=0.3,
+                      xaxis=dict(range=[0, 112], ticksuffix="%", gridcolor="#EEF1F5"),
+                      yaxis=dict(ticksuffix="  ", automargin=True, tickfont=dict(size=11)))
+    return fig
+
+
+def pantalla_toner(archivo_t):
+    sub_base = "Mesa de Ayuda &nbsp;|&nbsp; Contadores y consumibles de impresoras"
+    if archivo_t is None:
+        encabezado("Gestión de Tóner e Impresoras", sub_base)
+        st.info("⬅️ Carga el **archivo de tóner** (por ejemplo *contadores_iniciales_OCT-NOV_2026.xlsx*) "
+                "desde la barra lateral para ver el tablero.")
+        return
+    try:
+        imp_all, lect, cortes = cargar_toner(archivo_t.getvalue())
+    except Exception as e:  # noqa: BLE001
+        st.error(f"No se pudo leer el archivo de tóner: {e}")
+        return
+
+    # ---- Filtros ----
+    with st.sidebar:
+        st.markdown("### ☰ Filtros")
+        edif = st.multiselect("Edificio / sede", sorted(imp_all["edificio"].unique()), placeholder="Todos")
+        tipos = st.multiselect("Tipo de impresora", ["Monocromática", "Color"], placeholder="Todas")
+        estados = st.multiselect("Estado del tóner", tn.ORDEN_ESTADO, placeholder="Todos")
+        buscar = st.text_input("🔎 Buscar ubicación, IP o serie")
+        pie_lateral()
+
+    imp = imp_all.copy()
+    if edif:
+        imp = imp[imp["edificio"].isin(edif)]
+    if tipos:
+        imp = imp[imp["tipo"].isin(tipos)]
+    if estados:
+        imp = imp[imp["estado"].isin(estados)]
+    if buscar:
+        m = (imp["ubicacion"].str.contains(buscar, case=False, regex=False) |
+             imp["ip"].str.contains(buscar, case=False, regex=False) |
+             imp["serie"].str.contains(buscar, case=False, regex=False))
+        imp = imp[m]
+
+    validos = [c for c in cortes if pd.notna(c)]
+    dias = int(imp_all["dias_periodo"].iloc[0])
+    if len(validos) >= 2:
+        periodo = f"{validos[-2]:%d/%m/%Y} → {validos[-1]:%d/%m/%Y}"
+        der = f"Periodo de lectura<br>📅 <b>{periodo}</b> ({dias} días)"
+    else:
+        periodo = f"{validos[-1]:%d/%m/%Y}" if validos else "—"
+        der = f"Lectura<br>📅 <b>{periodo}</b>"
+    encabezado("Gestión de Tóner e Impresoras", f"{sub_base} &nbsp;|&nbsp; Archivo: {archivo_t.name}", der)
+
+    if imp.empty:
+        st.warning("No hay impresoras con los filtros seleccionados.")
+        return
+
+    con_lect = imp[~imp["sin_lectura"]]
+    pag = con_lect["paginas"].sum()
+    dup = con_lect["paginas_duplex"].sum()
+    n_crit = (imp["estado"] == "CRÍTICO").sum()
+    n_bajo = (imp["estado"] == "BAJO").sum()
+    n_kit = (imp["kit_mant"] <= 30).sum()
+    reemplazo = (imp[imp["estado"].isin(["CRÍTICO", "BAJO"])]
+                 .sort_values(["toner_min", "paginas"], ascending=[True, False]))
+
+    tabs = st.tabs(["1. Resumen", "2. Nivel de tóner", "3. Impresión", "4. Kits", "5. Detalle por impresora"])
+
+    # ======================= 1. RESUMEN =======================
+    with tabs[0]:
+        titulo(f"Indicadores principales ({periodo})")
+        c = st.columns(4, gap="small")
+        kpi(c[0], "🖨️", "Impresoras", fmt(len(imp)),
+            f"{fmt(len(con_lect))} con lectura · {fmt((imp['tipo'] == 'Color').sum())} a color")
+        kpi(c[1], "📑", "Páginas impresas", fmt(pag),
+            f"en {dias} días · {fmt(pag / dias)} por día" if pag else "Se necesitan 2 lecturas")
+        kpi(c[2], "🔁", "Impresión dúplex", f"{fmt(dup / pag * 100) if pag else '—'}%",
+            f"{fmt(dup)} páginas a doble cara")
+        kpi(c[3], "🔴", "Tóner por cambiar", fmt(n_crit + n_bajo),
+            f"<span class='down'>{fmt(n_crit)} crítico</span> (≤{tn.UMBRAL_CRITICO}%) · "
+            f"{fmt(n_bajo)} bajo (≤{tn.UMBRAL_BAJO}%)")
+        st.markdown("<div style='height:10px'></div>", unsafe_allow_html=True)
+        c = st.columns(4, gap="small")
+        kpi(c[0], "🔄", "Cambios de tóner", fmt(imp["cambio_toner"].sum()), "detectados en el periodo")
+        kpi(c[1], "🛠️", "Kit mantenimiento ≤ 30%", fmt(n_kit), "impresoras para revisar")
+        kpi(c[2], "📊", "Promedio por impresora", fmt(con_lect["paginas"].mean()),
+            "páginas en el periodo")
+        c[3].markdown("<div class='quote'>❝ Cada página cuenta ❞</div>", unsafe_allow_html=True)
+
+        st.markdown("<div style='height:6px'></div>", unsafe_allow_html=True)
+        c1, c2, c3 = st.columns([1, 1, 1.3], gap="medium")
+        with c1, st.container(border=True):
+            titulo("Estado del tóner", "Impresoras por nivel (color más bajo en las de color)")
+            est = tn.conteo_estados(imp)
+            est = est[est["impresoras"] > 0]
+            a, b = st.columns([1.2, 1])
+            with a:
+                f = go.Figure(go.Pie(labels=est["estado"], values=est["impresoras"], hole=0.64, sort=False,
+                                     marker=dict(colors=est["color"], line=dict(color="#fff", width=2)),
+                                     textinfo="none", hovertemplate="%{label}: %{value} impresoras<extra></extra>"))
+                f.add_annotation(text=f"<span style='font-size:24px'><b>{len(imp)}</b></span><br>impresoras",
+                                 showarrow=False, font=dict(size=12))
+                f.update_layout(showlegend=False)
+                mostrar_fig(f, 250, leyenda=False)
+            html = "<div style='padding-top:26px'>"
+            for r in est.to_dict("records"):
+                html += (f"<div style='display:flex;gap:8px;margin:0 0 12px 0;align-items:center'>"
+                         f"<div style='min-width:13px;height:13px;background:{r['color']};border-radius:3px'></div>"
+                         f"<div style='font-size:13px'>{r['estado'].capitalize()} <b>{r['impresoras']}</b></div></div>")
+            b.markdown(html + "</div>", unsafe_allow_html=True)
+        with c2, st.container(border=True):
+            titulo("Páginas por edificio", "Simples y a doble cara")
+            e = tn.por_edificio(con_lect).iloc[::-1]
+            f = go.Figure()
+            f.add_bar(y=e["edificio"], x=e["paginas"] - e["duplex"], name="Simple", orientation="h",
+                      marker_color=AZUL, hovertemplate="%{y}<br>Simple: %{x:,.0f}<extra></extra>")
+            f.add_bar(y=e["edificio"], x=e["duplex"], name="Dúplex", orientation="h", marker_color=AZUL_CLARO,
+                      hovertemplate="%{y}<br>Dúplex: %{x:,.0f}<extra></extra>")
+            f.add_scatter(y=e["edificio"], x=e["paginas"], mode="text", showlegend=False, cliponaxis=False,
+                          text=e["paginas"].map(lambda v: f"  <b>{fmt(v)}</b>"), textposition="middle right",
+                          hoverinfo="skip")
+            f.update_layout(barmode="stack", bargap=0.4,
+                            xaxis=dict(visible=False, range=[0, max(e["paginas"].max() * 1.3, 1)]),
+                            yaxis=dict(ticksuffix="  ", automargin=True))
+            mostrar_fig(f, 270)
+        with c3, st.container(border=True):
+            titulo("Top 10 impresoras con más páginas", "En el periodo de lectura")
+            t10 = con_lect.nlargest(10, "paginas").iloc[::-1]
+            f = go.Figure(go.Bar(y=t10["nombre"], x=t10["paginas"], orientation="h", marker_color=AZUL,
+                                 text=t10["paginas"].map(lambda v: f"<b>{fmt(v)}</b>"), textposition="outside",
+                                 cliponaxis=False,
+                                 hovertemplate="%{y}<br>%{x:,.0f} páginas<extra></extra>"))
+            f.update_layout(bargap=0.3, xaxis=dict(visible=False, range=[0, max(t10["paginas"].max() * 1.2, 1)]),
+                            yaxis=dict(ticksuffix="  ", automargin=True, tickfont=dict(size=11)))
+            mostrar_fig(f, 270, leyenda=False)
+
+        c1, c2 = st.columns([1.5, 1], gap="medium")
+        with c1, st.container(border=True):
+            titulo("Prioridad de reemplazo de tóner",
+                   f"Impresoras en estado crítico o bajo ({len(reemplazo)}), las que más imprimen primero")
+            if reemplazo.empty:
+                st.success("Ninguna impresora tiene el tóner en nivel crítico o bajo. 🎉")
+            else:
+                html = ("<table class='tn'><tr><th>Impresora</th><th>Edificio</th><th style='width:28%'>Tóner</th>"
+                        "<th style='text-align:right'>Páginas/día</th></tr>")
+                for r in reemplazo.head(12).to_dict("records"):
+                    html += (f"<tr><td>{r['nombre']}<br><span class='ip'>{r['ip']} · {r['equipo']}</span></td>"
+                             f"<td>{r['edificio']}</td><td>{barra_nivel(r['toner_min'])}</td>"
+                             f"<td class='num'>{fmt(r['paginas_dia'], 1) if pd.notna(r['paginas_dia']) else '—'}"
+                             f"</td></tr>")
+                html += "</table>"
+                if len(reemplazo) > 12:
+                    html += f"<div class='nota'>…y {len(reemplazo) - 12} más. Ver pestaña «2. Nivel de tóner».</div>"
+                st.markdown(html, unsafe_allow_html=True)
+        with c2, st.container(border=True):
+            titulo("Alertas y recomendaciones")
+            html = ""
+            if n_crit:
+                nombres = ", ".join(imp.loc[imp["estado"] == "CRÍTICO", "nombre"].head(4))
+                html += (f"<div class='alerta a-rojo'><div class='ic'>⚠️</div><div><b>{n_crit} con tóner crítico</b>"
+                         f"<br>{nombres}. Programar el cambio de inmediato.</div></div>")
+            if n_bajo:
+                html += (f"<div class='alerta a-amar'><div class='ic'>⚠️</div><div><b>{n_bajo} con tóner bajo</b>"
+                         f"<br>Tener cartuchos de reemplazo disponibles para las próximas semanas.</div></div>")
+            if n_kit:
+                nombres = ", ".join(imp.loc[imp["kit_mant"] <= 30, "nombre"].head(3))
+                html += (f"<div class='alerta a-amar'><div class='ic'>🛠️</div><div><b>Kit de mantenimiento ≤ 30%"
+                         f"</b><br>{nombres}.</div></div>")
+            sin = imp[imp["sin_lectura"]]
+            if not sin.empty:
+                html += (f"<div class='alerta a-azul'><div class='ic'>ℹ️</div><div><b>{len(sin)} sin lectura</b><br>"
+                         f"{', '.join(sin['nombre'].head(4))}. Verificar conexión o registrar contadores.</div></div>")
+            notas = imp[imp["nota"].fillna("") != ""]
+            for r in notas.head(3).to_dict("records"):
+                html += (f"<div class='alerta a-azul'><div class='ic'>📝</div><div><b>Nota en el archivo</b><br>"
+                         f"{r['nombre']}: {r['nota']}</div></div>")
+            if pag and not con_lect.empty:
+                top = con_lect.loc[con_lect["paginas"].idxmax()]
+                html += (f"<div class='alerta a-azul'><div class='ic'>📊</div><div><b>Mayor uso</b><br>"
+                         f"{top['nombre']}: {fmt(top['paginas'])} páginas ({fmt(top['paginas_dia'])} por día)."
+                         f"</div></div>")
+            if not html:
+                html = "<div class='alerta a-verde'><div class='ic'>✅</div><div>Todo en orden.</div></div>"
+            st.markdown(html, unsafe_allow_html=True)
+
+    # ======================= 2. NIVEL DE TÓNER =======================
+    with tabs[1]:
+        c1, c2 = st.columns([1.4, 1], gap="medium")
+        with c1, st.container(border=True):
+            titulo("Nivel de tóner por impresora", "De menor a mayor · líneas: crítico 10% y bajo 25% · "
+                   "en las de color se muestra el cartucho más bajo")
+            d = imp.dropna(subset=["toner_min"])
+            mostrar_fig(fig_niveles(d, "toner_min"), 22 * len(d) + 80, leyenda=False)
+        with c2:
+            color = imp[imp["tipo"] == "Color"]
+            if not color.empty:
+                with st.container(border=True):
+                    titulo("Impresoras a color", "Nivel por cartucho (C, M, Y, N)")
+                    f = go.Figure()
+                    for col, nom, cc in [("cian", "Cian", "#00A3D9"), ("magenta", "Magenta", "#D6338A"),
+                                         ("amarillo", "Amarillo", "#F2C200"), ("negro", "Negro", "#2B2B2B")]:
+                        f.add_bar(x=color["nombre"], y=color[col], name=nom, marker_color=cc,
+                                  text=color[col].map(lambda v: f"{fmt(v)}%" if pd.notna(v) else ""),
+                                  textposition="outside", cliponaxis=False,
+                                  hovertemplate="%{x}<br>" + nom + ": %{y:.0f}%<extra></extra>")
+                    f.add_hline(y=tn.UMBRAL_BAJO, line_dash="dot", line_color="#F2B705")
+                    f.update_layout(barmode="group", bargap=0.25,
+                                    yaxis=dict(range=[0, 115], ticksuffix="%", gridcolor="#EEF1F5"))
+                    mostrar_fig(f, 300)
+            with st.container(border=True):
+                cambios = imp[imp["cambio_toner"]]
+                titulo("Cambios de tóner detectados", f"{len(cambios)} en el periodo (el nivel subió ≥ "
+                       f"{tn.SUBIDA_CAMBIO} puntos o hay fecha de cambio)")
+                if cambios.empty:
+                    st.caption("No se detectaron cambios de tóner.")
+                else:
+                    html = "<table class='tn'><tr><th>Impresora</th><th class='num'>Antes</th><th class='num'>Ahora</th></tr>"
+                    for r in cambios.to_dict("records"):
+                        html += (f"<tr><td>{r['nombre']}<br><span class='ip'>{r['ip']}</span></td>"
+                                 f"<td class='num'>{fmt(r['negro_ant'])}%</td>"
+                                 f"<td class='num' style='color:{VERDE};font-weight:700'>{fmt(r['negro'])}%</td></tr>")
+                    st.markdown(html + "</table>", unsafe_allow_html=True)
+            with st.container(border=True):
+                titulo("Nivel promedio por edificio")
+                e = tn.por_edificio(imp)
+                html = "<table class='tn'><tr><th>Edificio</th><th style='width:45%'>Tóner promedio</th>" \
+                       "<th class='num'>Por cambiar</th></tr>"
+                for r in e.to_dict("records"):
+                    html += (f"<tr><td>{r['edificio']}</td><td>{barra_nivel(r['toner_prom'])}</td>"
+                             f"<td class='num'>{fmt(r['criticas'])} de {fmt(r['impresoras'])}</td></tr>")
+                st.markdown(html + "</table>", unsafe_allow_html=True)
+
+    # ======================= 3. IMPRESIÓN =======================
+    with tabs[2]:
+        if not pag:
+            st.info("Se necesitan al menos dos lecturas de contadores para calcular las páginas impresas.")
+        else:
+            rk = con_lect.sort_values("paginas", ascending=False)
+            c1, c2 = st.columns([1.3, 1], gap="medium")
+            with c1, st.container(border=True):
+                n = st.slider("Mostrar top", 5, len(rk), min(20, len(rk)), key="top_toner") if len(rk) > 5 else len(rk)
+                titulo(f"Top {n} impresoras por páginas impresas", "Simples y a doble cara")
+                d = rk.head(n).iloc[::-1]
+                f = go.Figure()
+                f.add_bar(y=d["nombre"], x=d["paginas"] - d["paginas_duplex"], name="Simple", orientation="h",
+                          marker_color=AZUL, hovertemplate="%{y}<br>Simple: %{x:,.0f}<extra></extra>")
+                f.add_bar(y=d["nombre"], x=d["paginas_duplex"], name="Dúplex", orientation="h",
+                          marker_color=AZUL_CLARO, hovertemplate="%{y}<br>Dúplex: %{x:,.0f}<extra></extra>")
+                f.add_scatter(y=d["nombre"], x=d["paginas"], mode="text", showlegend=False, cliponaxis=False,
+                              text=d["paginas"].map(lambda v: f"  <b>{fmt(v)}</b>"), textposition="middle right",
+                              hoverinfo="skip")
+                f.update_layout(barmode="stack", bargap=0.3,
+                                xaxis=dict(visible=False, range=[0, d["paginas"].max() * 1.15]),
+                                yaxis=dict(ticksuffix="  ", automargin=True, tickfont=dict(size=11)))
+                mostrar_fig(f, 26 * n + 90)
+            with c2:
+                with st.container(border=True):
+                    titulo("Páginas por piso y edificio")
+                    pp = (con_lect.assign(piso=con_lect["piso"].map(lambda p: f"Piso {p:.0f}" if pd.notna(p) else "Sin piso"))
+                          .groupby(["piso", "edificio"])["paginas"].sum().reset_index())
+                    f = go.Figure()
+                    for ed, cc in zip(sorted(pp["edificio"].unique()), [AZUL, AZUL_CLARO, VERDE, "#F2B705"]):
+                        x = pp[pp["edificio"] == ed]
+                        f.add_bar(x=x["piso"], y=x["paginas"], name=ed, marker_color=cc,
+                                  hovertemplate="%{x}<br>" + ed + ": %{y:,.0f} páginas<extra></extra>")
+                    f.update_layout(barmode="stack", yaxis=dict(gridcolor="#EEF1F5"),
+                                    xaxis=dict(categoryorder="category ascending"))
+                    mostrar_fig(f, 300)
+                with st.container(border=True):
+                    titulo("Uso de dúplex por edificio", "% de páginas impresas a doble cara")
+                    e = tn.por_edificio(con_lect)
+                    html = "<table class='tn'><tr><th>Edificio</th><th class='num'>Páginas</th><th style='width:42%'>Dúplex</th></tr>"
+                    for r in e.to_dict("records"):
+                        html += (f"<tr><td>{r['edificio']}</td><td class='num'>{fmt(r['paginas'])}</td>"
+                                 f"<td>{barra_nivel(r['pct_duplex'], rojo=-1, amarillo=-1)}</td></tr>")
+                    st.markdown(html + "</table>", unsafe_allow_html=True)
+                    st.caption("Imprimir a doble cara ahorra papel: impulsar el dúplex en las impresoras de mayor uso.")
+
+    # ======================= 4. KITS =======================
+    with tabs[3]:
+        c1, c2 = st.columns(2, gap="medium")
+        with c1, st.container(border=True):
+            titulo("Kit de mantenimiento", "Vida útil restante · líneas: 30% y 50%")
+            d = imp.dropna(subset=["kit_mant"])
+            mostrar_fig(fig_niveles(d, "kit_mant", rojo=30, amarillo=50), 22 * len(d) + 80, leyenda=False)
+        with c2, st.container(border=True):
+            titulo("Kit alimentador de documentos", "Vida útil restante · líneas: 30% y 50%")
+            d = imp.dropna(subset=["kit_alim"])
+            mostrar_fig(fig_niveles(d, "kit_alim", rojo=30, amarillo=50), 22 * len(d) + 80, leyenda=False)
+        extra = imp[imp["kits_detalle"].fillna("") != ""]
+        if not extra.empty:
+            with st.container(border=True):
+                titulo("Kits de impresoras a color (fusor / transferencia)")
+                mostrar_tabla(extra[["nombre", "ip", "equipo", "kits_detalle"]].rename(columns={
+                    "nombre": "Impresora", "ip": "IP", "equipo": "Equipo", "kits_detalle": "Kits"}))
+
+    # ======================= 5. DETALLE =======================
+    with tabs[4]:
+        det = imp[["nombre", "edificio", "ip", "equipo", "serie", "tipo", "contador", "paginas", "pct_duplex",
+                   "toner_min", "estado", "dias_restantes", "kit_mant", "kit_alim", "nota"]].copy()
+        det = det.sort_values(["toner_min", "paginas"], ascending=[True, False])
+        det = det.rename(columns={
+            "nombre": "Impresora", "edificio": "Edificio", "ip": "IP", "equipo": "Equipo", "serie": "Serie",
+            "tipo": "Tipo", "contador": "Contador actual", "paginas": "Páginas periodo", "pct_duplex": "% Dúplex",
+            "toner_min": "Tóner", "estado": "Estado", "dias_restantes": "Días estimados de tóner",
+            "kit_mant": "Kit mant.", "kit_alim": "Kit alim.", "nota": "Nota"})
+        st.caption(f"{len(det)} impresoras · «Días estimados de tóner» es aproximado: solo se calcula si el nivel "
+                   "bajó entre lecturas.")
+        pc = st.column_config.ProgressColumn
+        mostrar_tabla(det, height=560, column_config={
+            "Tóner": pc(format="%d%%", min_value=0, max_value=100),
+            "Kit mant.": pc(format="%d%%", min_value=0, max_value=100),
+            "Kit alim.": pc(format="%d%%", min_value=0, max_value=100),
+            "% Dúplex": st.column_config.NumberColumn(format="%.0f%%"),
+            "Contador actual": st.column_config.NumberColumn(format="%d"),
+            "Páginas periodo": st.column_config.NumberColumn(format="%d"),
+            "Días estimados de tóner": st.column_config.NumberColumn(format="%d")})
+        st.download_button("⬇️ Descargar CSV", det.to_csv(index=False).encode("utf-8-sig"),
+                           file_name=f"impresoras_toner_{datetime.now():%Y%m%d}.csv", mime="text/csv")
+
+
+if vista == "🖨️ Tóner":
+    pantalla_toner(archivo_toner)
+    st.stop()
+
+# ----------------------------------------------------------------------------
+# Pantalla de papel
+# ----------------------------------------------------------------------------
+if archivo is None:
+    encabezado("Gestión de Consumo de Papel", "Mesa de Ayuda &nbsp;|&nbsp; Categoría: Suministrar papel")
     st.info("⬅️ Carga el archivo **ENTREGA_PAPEL_*.xlsx** desde la barra lateral para ver el tablero.")
     st.stop()
 
@@ -390,9 +795,7 @@ with st.sidebar:
                                      step=10.0)
         ventana = st.slider("Días para calcular el consumo promedio", 30, 180, 90, 15)
 
-    st.markdown("""<div class="side-foot"><b>Concejo de Bogotá</b><br>
-        <span style="color:#5B6B82">"Tecnología al servicio de la democracia"</span></div>""",
-                unsafe_allow_html=True)
+    pie_lateral()
 
 df = df_total.copy()
 if isinstance(rango, (list, tuple)) and len(rango) == 2:
