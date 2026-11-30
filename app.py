@@ -192,7 +192,9 @@ def mostrar_fig(fig, alto=280, leyenda=True):
                       hoverlabel=dict(bgcolor="#fff", font_size=12),
                       legend=dict(orientation="h", yanchor="bottom", y=1.0, xanchor="left", x=0,
                                   traceorder="normal", font=dict(size=12)),
-                      uniformtext=dict(minsize=10, mode="hide"))
+                      )
+    if fig.layout.uniformtext.mode is None:  # cada gráfico puede definir el suyo
+        fig.update_layout(uniformtext=dict(minsize=10, mode="hide"))
     cfg = {"displayModeBar": False}
     try:
         st.plotly_chart(fig, width="stretch", config=cfg, key=_clave())
@@ -253,27 +255,47 @@ def mes_corto(serie: pd.Series) -> pd.Series:
     return serie.map(lambda m: " ".join(MES_CORTO.get(p, p) for p in str(m).split()))
 
 
+def _marcas(maximo: float, n: int = 4) -> list:
+    """Marcas 'redondas' del eje (0, 10, 20… / 0, 25, 50…) hasta cubrir `maximo`."""
+    bruto = max(maximo, 1) / n
+    base = 10 ** np.floor(np.log10(bruto))
+    paso = next(m * base for m in (1, 2, 2.5, 5, 10) if m * base >= bruto)
+    return list(np.arange(0, maximo + paso, paso))
+
+
 def fig_tendencia(men: pd.DataFrame):
+    """Barras carta/oficio con su valor encima y la línea de casos en una franja aparte, arriba,
+    para que las etiquetas no se monten unas sobre otras."""
     x = mes_corto(men["mes"])
-    con_texto = len(men) <= 6  # con muchos meses las etiquetas en barras se amontonan
+    n = len(men)
+    tam = 12 if n <= 6 else 11 if n <= 9 else 10  # letra más pequeña con muchos meses
+    etiqueta = dict(textposition="outside", textangle=0, constraintext="none", cliponaxis=False)
     fig = go.Figure()
     fig.add_bar(x=x, y=men["carta"], name="Papel carta", marker_color=AZUL,
-                text=men["carta"].map(fmt_r) if con_texto else None, textposition="outside",
-                hovertemplate="%{x}<br>Papel carta: %{y} resmas<extra></extra>")
+                text=men["carta"].map(fmt_r), textfont=dict(size=tam, color=AZUL_OSC),
+                hovertemplate="%{x}<br>Papel carta: %{y} resmas<extra></extra>", **etiqueta)
     fig.add_bar(x=x, y=men["oficio"], name="Papel oficio", marker_color=AZUL_CLARO,
-                text=men["oficio"].map(fmt_r) if con_texto else None, textposition="outside",
-                hovertemplate="%{x}<br>Papel oficio: %{y} resmas<extra></extra>")
+                text=men["oficio"].map(fmt_r), textfont=dict(size=tam, color="#4A78B5"),
+                hovertemplate="%{x}<br>Papel oficio: %{y} resmas<extra></extra>", **etiqueta)
     fig.add_scatter(x=x, y=men["casos"], name="Casos", yaxis="y2", mode="lines+markers+text",
                     line=dict(color=VERDE, width=2.5), marker=dict(size=7),
-                    text=men["casos"], textposition="top center",
-                    textfont=dict(color=VERDE, size=11),
+                    text=men["casos"], textposition="top center", cliponaxis=False,
+                    textfont=dict(color=VERDE, size=tam),
                     hovertemplate="%{x}<br>Casos: %{y}<extra></extra>")
-    ymax = max(men[["carta", "oficio"]].max().max() * 1.25, 1)
-    fig.update_layout(barmode="group", bargap=0.3, bargroupgap=0.08,
+
+    # Barras en el 58% inferior del gráfico (más espacio para su etiqueta)...
+    ymax = max(men[["carta", "oficio"]].max().max() * 1.75, 1)
+    # ...y la línea de casos en la franja del 68% al 88% de la altura.
+    cmin, cmax = float(men["casos"].min()), float(men["casos"].max())
+    total = (cmax - cmin) / 0.20 if cmax > cmin else max(cmax, 1) * 2
+    lo = cmin - 0.68 * total
+    fig.update_layout(barmode="group", bargap=0.22, bargroupgap=0.06,
+                      uniformtext=dict(mode=False),
                       xaxis=dict(tickangle=0, type="category"),
-                      yaxis=dict(title="Resmas", range=[0, ymax], gridcolor="#E6EAF0"),
+                      yaxis=dict(title="Resmas", range=[0, ymax], gridcolor="#E6EAF0",
+                                 tickvals=_marcas(ymax / 1.75)),
                       yaxis2=dict(title="Casos", overlaying="y", side="right", showgrid=False,
-                                  tickformat="d", range=[0, max(men["casos"].max() * 1.35, 1)]))
+                                  showticklabels=False, zeroline=False, range=[lo, lo + total]))
     return fig
 
 
@@ -908,7 +930,7 @@ with tabs[0]:
     c1, c2 = st.columns([1.9, 1], gap="medium")
     with c1, st.container(border=True):
         titulo("Tendencia mensual de consumo", "Resmas entregadas (barras) y casos atendidos (línea)")
-        mostrar_fig(fig_tendencia(men), 330)
+        mostrar_fig(fig_tendencia(men), 380)
     with c2, st.container(border=True):
         titulo("Distribución por tipo de insumo", periodo_txt)
         a, b = st.columns([1.25, 1])
@@ -994,7 +1016,7 @@ with tabs[0]:
 with tabs[1]:
     with st.container(border=True):
         titulo("Consumo mensual", periodo_txt)
-        mostrar_fig(fig_tendencia(men), 360)
+        mostrar_fig(fig_tendencia(men), 400)
     c1, c2 = st.columns(2)
     with c1, st.container(border=True):
         titulo("Resmas entregadas por semana")
