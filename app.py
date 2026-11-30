@@ -96,6 +96,58 @@ st.markdown(f"""
   .badge {{ display:inline-block; padding:3px 14px; border-radius:5px; font-weight:700;
             font-size:12px; color:#fff; }}
   .side-foot {{ text-align:center; color:{AZUL_OSC}; margin-top:24px; font-size:13px; }}
+
+  /* ---------------- Carga de archivo (barra lateral) ---------------- */
+  .up-hdr {{ display:flex; align-items:center; gap:12px; margin:6px 0 12px; }}
+  .up-hdr .ic {{ width:40px; height:40px; border-radius:10px; flex-shrink:0;
+                 background:linear-gradient(135deg,{AZUL_OSC} 0%,{AZUL} 100%); color:#fff;
+                 display:flex; align-items:center; justify-content:center; font-size:20px;
+                 box-shadow:0 3px 8px rgba(11,42,91,.25); }}
+  .up-hdr .t {{ font-weight:700; color:{AZUL_OSC}; font-size:16px; line-height:1.15; }}
+  .up-hdr .s {{ font-size:12px; color:{GRIS_TXT}; margin-top:2px; }}
+
+  section[data-testid="stSidebar"] [data-testid="stFileUploader"] section,
+  section[data-testid="stSidebar"] [data-testid="stFileUploaderDropzone"] {{
+      background:linear-gradient(180deg,#FFFFFF 0%,#F3F7FD 100%);
+      border:2px dashed #A9C1E3; border-radius:14px; padding:22px 14px 18px;
+      display:flex; flex-direction:column; align-items:center; justify-content:center;
+      text-align:center; gap:12px; transition:all .2s ease; cursor:pointer; }}
+  section[data-testid="stSidebar"] [data-testid="stFileUploaderDropzone"]:hover {{
+      border-color:{AZUL}; background:#EEF4FC; box-shadow:0 0 0 4px rgba(31,78,140,.10); }}
+
+  /* Instrucciones: icono + texto en español */
+  section[data-testid="stSidebar"] [data-testid="stFileUploaderDropzoneInstructions"] {{
+      display:flex; flex-direction:column; align-items:center; margin:0; padding:0; }}
+  section[data-testid="stSidebar"] [data-testid="stFileUploaderDropzoneInstructions"] > * {{ display:none !important; }}
+  section[data-testid="stSidebar"] [data-testid="stFileUploaderDropzoneInstructions"]::before {{
+      content:"📊"; font-size:34px; line-height:1; width:62px; height:62px; border-radius:50%;
+      background:#E3ECF8; display:flex; align-items:center; justify-content:center; margin-bottom:10px; }}
+  section[data-testid="stSidebar"] [data-testid="stFileUploaderDropzoneInstructions"]::after {{
+      content:"Arrastra aquí tu archivo Excel\\A .xlsx · .xlsm · máx. 200 MB"; white-space:pre-line;
+      font-size:13px; font-weight:600; color:{AZUL_OSC}; line-height:1.6; }}
+
+  /* Botón "Seleccionar archivo" */
+  section[data-testid="stSidebar"] [data-testid="stFileUploaderDropzone"] button {{
+      background:linear-gradient(90deg,{AZUL_OSC} 0%,{AZUL} 100%) !important; border:none !important;
+      border-radius:8px !important; padding:7px 20px !important; min-height:0 !important;
+      font-size:0 !important; color:#fff !important; box-shadow:0 2px 6px rgba(11,42,91,.25);
+      transition:transform .15s ease, box-shadow .15s ease; }}
+  section[data-testid="stSidebar"] [data-testid="stFileUploaderDropzone"] button * {{ display:none !important; }}
+  section[data-testid="stSidebar"] [data-testid="stFileUploaderDropzone"] button::after {{
+      content:"⬆  Seleccionar archivo"; font-size:13.5px; font-weight:600; color:#fff; }}
+  section[data-testid="stSidebar"] [data-testid="stFileUploaderDropzone"] button:hover {{
+      transform:translateY(-1px); box-shadow:0 4px 10px rgba(11,42,91,.30); }}
+
+  /* Archivo ya cargado */
+  section[data-testid="stSidebar"] [data-testid="stFileUploaderFile"] {{
+      background:#EAF6EC; border:1px solid #A9D8B1; border-radius:10px; padding:8px 10px; margin-top:8px; }}
+  section[data-testid="stSidebar"] [data-testid="stFileUploaderFileName"] {{
+      color:{AZUL_OSC}; font-weight:600; }}
+  .up-ok {{ display:flex; align-items:center; gap:8px; background:#fff; border:1px solid #DCE3EC;
+            border-left:4px solid {VERDE}; border-radius:8px; padding:8px 10px; margin-top:8px;
+            font-size:12.5px; color:{AZUL_OSC}; }}
+  .up-hint {{ font-size:11.5px; color:{GRIS_TXT}; text-align:center; margin-top:8px; }}
+  .up-hint code {{ background:#E3ECF8; color:{AZUL_OSC}; padding:1px 5px; border-radius:4px; font-size:11px; }}
 </style>
 """, unsafe_allow_html=True)
 
@@ -283,9 +335,17 @@ def cargar(contenido: bytes):
 
 
 with st.sidebar:
-    st.markdown("### 📂 Archivo")
+    st.markdown("""<div class="up-hdr"><div class="ic">📂</div><div>
+        <div class="t">Cargar archivo</div>
+        <div class="s">Excel de entregas de papel</div></div></div>""", unsafe_allow_html=True)
     archivo = st.file_uploader("Cargar Excel de entregas", type=["xlsx", "xlsm"],
                                label_visibility="collapsed")
+    if archivo is None:
+        st.markdown("<div class='up-hint'>Usa el archivo <code>ENTREGA_PAPEL_*.xlsx</code></div>",
+                    unsafe_allow_html=True)
+    else:
+        st.markdown(f"<div class='up-ok'>✅ <span>Archivo cargado: <b>{archivo.size / 1024:,.0f} KB</b>"
+                    f"</span></div>".replace(",", "."), unsafe_allow_html=True)
 
 if archivo is None:
     st.markdown(f"""<div class="hdr"><div style="display:flex;align-items:center">
