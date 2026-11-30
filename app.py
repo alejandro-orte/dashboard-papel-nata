@@ -508,7 +508,6 @@ def pantalla_toner(archivo_t):
 
     con_lect = imp[~imp["sin_lectura"]]
     pag = con_lect["paginas"].sum()
-    dup = con_lect["paginas_duplex"].sum()
     n_crit = (imp["estado"] == "CRÍTICO").sum()
     n_bajo = (imp["estado"] == "BAJO").sum()
     n_kit = (imp["kit_mant"] <= 30).sum()
@@ -520,23 +519,20 @@ def pantalla_toner(archivo_t):
     # ======================= 1. RESUMEN =======================
     with tabs[0]:
         titulo(f"Indicadores principales ({periodo})")
-        c = st.columns(4, gap="small")
+        c = st.columns(3, gap="small")
         kpi(c[0], "🖨️", "Impresoras", fmt(len(imp)),
             f"{fmt(len(con_lect))} con lectura · {fmt((imp['tipo'] == 'Color').sum())} a color")
         kpi(c[1], "📑", "Páginas impresas", fmt(pag),
             f"en {dias} días · {fmt(pag / dias)} por día" if pag else "Se necesitan 2 lecturas")
-        kpi(c[2], "🔁", "Impresión dúplex", f"{fmt(dup / pag * 100) if pag else '—'}%",
-            f"{fmt(dup)} páginas a doble cara")
-        kpi(c[3], "🔴", "Tóner por cambiar", fmt(n_crit + n_bajo),
+        kpi(c[2], "🔴", "Tóner por cambiar", fmt(n_crit + n_bajo),
             f"<span class='down'>{fmt(n_crit)} crítico</span> (≤{tn.UMBRAL_CRITICO}%) · "
             f"{fmt(n_bajo)} bajo (≤{tn.UMBRAL_BAJO}%)")
         st.markdown("<div style='height:10px'></div>", unsafe_allow_html=True)
-        c = st.columns(4, gap="small")
+        c = st.columns(3, gap="small")
         kpi(c[0], "🔄", "Cambios de tóner", fmt(imp["cambio_toner"].sum()), "detectados en el periodo")
         kpi(c[1], "🛠️", "Kit mantenimiento ≤ 30%", fmt(n_kit), "impresoras para revisar")
         kpi(c[2], "📊", "Promedio por impresora", fmt(con_lect["paginas"].mean()),
             "páginas en el periodo")
-        c[3].markdown("<div class='quote'>❝ Cada página cuenta ❞</div>", unsafe_allow_html=True)
 
         st.markdown("<div style='height:6px'></div>", unsafe_allow_html=True)
         c1, c2 = st.columns([1, 1.4], gap="medium")
