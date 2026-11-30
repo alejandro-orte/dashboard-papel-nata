@@ -61,16 +61,16 @@ st.markdown(f"""
   .seccion-sub {{ font-size:12px; color:{GRIS_TXT}; margin:-2px 0 4px 2px; }}
 
   .kpi {{ background:#fff; border:1px solid #DCE3EC; border-radius:10px; padding:12px 16px;
-          height:120px; display:flex; flex-direction:column; justify-content:space-between;
+          min-height:124px; gap:6px; display:flex; flex-direction:column; justify-content:space-between;
           box-shadow:0 1px 2px rgba(16,42,90,.05); }}
   .kpi .top {{ display:flex; gap:10px; align-items:center; }}
   .kpi .ico {{ font-size:24px; line-height:1; }}
   .kpi .lbl {{ font-size:14px; font-weight:600; color:{AZUL_OSC}; line-height:1.2;
-               white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }}
+               white-space:normal; overflow-wrap:break-word; }}
   .kpi .val {{ font-size:34px; font-weight:700; color:#111; line-height:1; white-space:nowrap; }}
-  .kpi .var {{ font-size:12.5px; color:{GRIS_TXT}; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }}
+  .kpi .var {{ font-size:12.5px; color:{GRIS_TXT}; white-space:normal; }}
   .up {{ color:{VERDE}; font-weight:700; }}  .down {{ color:{ROJO}; font-weight:700; }}
-  .quote {{ background:#E4ECF7; border-radius:10px; height:120px; display:flex; align-items:center;
+  .quote {{ background:#E4ECF7; border-radius:10px; min-height:124px; height:100%; display:flex; align-items:center;
             justify-content:center; text-align:center; font-style:italic; font-size:20px; line-height:1.35;
             color:{AZUL_OSC}; padding:10px 28px; font-family:Georgia,serif; }}
 
@@ -407,18 +407,18 @@ with tabs[0]:
     # --- Fila 1: indicadores (2 filas de 4 para que respiren) ---
     c = st.columns(4, gap="small")
     kpi(c[0], "📋", "Casos atendidos", fmt(df["caso"].nunique()), fmt_var(var_mes("casos")))
-    kpi(c[1], "📄", "Resmas carta entregadas", fmt_r(df["carta"].sum()),
+    kpi(c[1], "📄", "Resmas carta", fmt_r(df["carta"].sum()),
         fmt_var(var_mes("carta"), invertir=True))
-    kpi(c[2], "📃", "Resmas oficio entregadas", fmt_r(df["oficio"].sum()),
+    kpi(c[2], "📃", "Resmas oficio", fmt_r(df["oficio"].sum()),
         fmt_var(var_mes("oficio"), invertir=True))
-    kpi(c[3], "🗂️", "Total resmas entregadas", fmt_r(df["total"].sum()),
-        f"{fmt(df['total'].sum() * proc.HOJAS_POR_RESMA)} hojas")
+    kpi(c[3], "🗂️", "Total resmas", fmt_r(df["total"].sum()),
+        f"entregadas · {fmt(df['total'].sum() * proc.HOJAS_POR_RESMA)} hojas")
     st.markdown("<div style='height:10px'></div>", unsafe_allow_html=True)
     c = st.columns(4, gap="small")
     kpi(c[0], "📈", "Promedio mensual", fmt(men["total"].mean(), 1),
         f"resmas · {fmt(len(men))} meses con datos")
-    kpi(c[1], "🏢", "Dependencias atendidas", fmt(df["dependencia"].nunique()), f"de {n_dep_tot} registradas")
-    kpi(c[2], "👥", "UAN atendidas", fmt(df["uan"].nunique()), f"de {n_uan_tot} registradas")
+    kpi(c[1], "🏢", "Dependencias", fmt(df["dependencia"].nunique()), f"atendidas de {n_dep_tot}")
+    kpi(c[2], "👥", "UAN", fmt(df["uan"].nunique()), f"atendidas de {n_uan_tot}")
     c[3].markdown("<div class='quote'>❝ Datos que imprimen eficiencia ❞</div>", unsafe_allow_html=True)
 
     def grafico_gauge(dias, maximo, color):
