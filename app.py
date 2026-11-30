@@ -60,25 +60,32 @@ st.markdown(f"""
   .seccion {{ font-size:16px; font-weight:700; color:{AZUL_OSC}; margin:0 0 2px 2px; }}
   .seccion-sub {{ font-size:12px; color:{GRIS_TXT}; margin:-2px 0 4px 2px; }}
 
-  .kpi {{ background:#fff; border:1px solid #DCE3EC; border-radius:10px; padding:10px 12px;
-          height:128px; display:flex; flex-direction:column; justify-content:space-between; }}
-  .kpi .top {{ display:flex; gap:8px; align-items:flex-start; }}
-  .kpi .ico {{ font-size:26px; line-height:1; }}
-  .kpi .lbl {{ font-size:12.5px; font-weight:600; color:{AZUL_OSC}; line-height:1.15; }}
-  .kpi .val {{ font-size:30px; font-weight:700; color:#111; line-height:1; }}
-  .kpi .var {{ font-size:12px; color:{GRIS_TXT}; }}
+  .kpi {{ background:#fff; border:1px solid #DCE3EC; border-radius:10px; padding:12px 16px;
+          height:120px; display:flex; flex-direction:column; justify-content:space-between;
+          box-shadow:0 1px 2px rgba(16,42,90,.05); }}
+  .kpi .top {{ display:flex; gap:10px; align-items:center; }}
+  .kpi .ico {{ font-size:24px; line-height:1; }}
+  .kpi .lbl {{ font-size:14px; font-weight:600; color:{AZUL_OSC}; line-height:1.2;
+               white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }}
+  .kpi .val {{ font-size:34px; font-weight:700; color:#111; line-height:1; white-space:nowrap; }}
+  .kpi .var {{ font-size:12.5px; color:{GRIS_TXT}; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }}
   .up {{ color:{VERDE}; font-weight:700; }}  .down {{ color:{ROJO}; font-weight:700; }}
-  .quote {{ background:#E4ECF7; border-radius:10px; height:128px; display:flex; align-items:center;
-            justify-content:center; text-align:center; font-style:italic; font-size:19px;
-            color:{AZUL_OSC}; padding:8px 14px; font-family:Georgia,serif; }}
+  .quote {{ background:#E4ECF7; border-radius:10px; height:120px; display:flex; align-items:center;
+            justify-content:center; text-align:center; font-style:italic; font-size:20px; line-height:1.35;
+            color:{AZUL_OSC}; padding:10px 28px; font-family:Georgia,serif; }}
 
-  table.proy {{ width:100%; border-collapse:collapse; font-size:13px; }}
-  table.proy th {{ background:#E9EEF5; color:{AZUL_OSC}; padding:6px; font-weight:600; text-align:center; }}
-  table.proy td {{ padding:6px; text-align:center; border-bottom:1px solid #EEF1F5; }}
+  /* Pestañas (versiones recientes de Streamlit) */
+  .stTabs [role="tab"] {{ padding:8px 14px; }}
+  .stTabs [role="tab"] p {{ font-size:15px; }}
+
+  table.proy {{ width:100%; border-collapse:collapse; font-size:14px; margin-top:6px; }}
+  table.proy th {{ background:#E9EEF5; color:{AZUL_OSC}; padding:8px 6px; font-weight:600; text-align:center;
+                   font-size:12.5px; line-height:1.25; }}
+  table.proy td {{ padding:10px 6px; text-align:center; border-bottom:1px solid #EEF1F5; white-space:nowrap; }}
   table.proy td:first-child {{ text-align:left; }}
   .nota {{ background:#EAF1FB; border-radius:8px; padding:8px 10px; font-size:12px; color:{AZUL_OSC}; margin-top:8px; }}
 
-  .alerta {{ border-radius:8px; padding:8px 12px; margin-bottom:8px; display:flex; gap:10px;
+  .alerta {{ border-radius:8px; padding:10px 12px; margin-bottom:10px; line-height:1.45; display:flex; gap:10px;
              align-items:flex-start; font-size:12.5px; }}
   .alerta b {{ font-size:13.5px; }}
   .alerta .ic {{ font-size:22px; line-height:1; }}
@@ -101,11 +108,14 @@ def _clave():
     return f"fig_{_n_fig[0]}"
 
 
-def mostrar_fig(fig, alto=280):
-    fig.update_layout(height=alto, margin=dict(l=8, r=8, t=10, b=8),
+def mostrar_fig(fig, alto=280, leyenda=True):
+    fig.update_layout(height=alto, margin=dict(l=8, r=12, t=34 if leyenda else 10, b=8),
                       paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
                       font=dict(family=FUENTE, size=12, color="#24324A"),
-                      legend=dict(orientation="h", yanchor="bottom", y=-0.25, xanchor="center", x=0.5))
+                      hoverlabel=dict(bgcolor="#fff", font_size=12),
+                      legend=dict(orientation="h", yanchor="bottom", y=1.0, xanchor="left", x=0,
+                                  traceorder="normal", font=dict(size=12)),
+                      uniformtext=dict(minsize=10, mode="hide"))
     cfg = {"displayModeBar": False}
     try:
         st.plotly_chart(fig, width="stretch", config=cfg, key=_clave())
@@ -127,10 +137,17 @@ def fmt(n, dec=0):
     return s.replace(",", "X").replace(".", ",").replace("X", ".")
 
 
+def fmt_r(n):
+    """Resmas: muestra un decimal solo si lo tiene (459,5 / 165)."""
+    return fmt(n, 1) if n % 1 else fmt(n)
+
+
 def fmt_var(v, sufijo="vs. mes anterior", invertir=False):
     if v is None:
-        return f"<span class='var'>Sin comparativo</span>"
-    sube = v >= 0
+        return "<span class='var'>Sin comparativo</span>"
+    if round(v) == 0:
+        return f"<span class='var'><b>= 0%</b> {sufijo}</span>"
+    sube = v > 0
     clase = ("down" if sube else "up") if invertir else ("up" if sube else "down")
     flecha = "▲" if sube else "▼"
     return f"<span class='{clase}'>{flecha} {fmt(abs(v))}%</span> <span class='var'>{sufijo}</span>"
@@ -150,33 +167,47 @@ def titulo(texto, sub=None):
 # ----------------------------------------------------------------------------
 # Gráficos
 # ----------------------------------------------------------------------------
+MES_CORTO = {"Enero": "Ene", "Febrero": "Feb", "Marzo": "Mar", "Abril": "Abr", "Mayo": "May",
+             "Junio": "Jun", "Julio": "Jul", "Agosto": "Ago", "Septiembre": "Sep",
+             "Octubre": "Oct", "Noviembre": "Nov", "Diciembre": "Dic"}
+
+
+def mes_corto(serie: pd.Series) -> pd.Series:
+    return serie.map(lambda m: " ".join(MES_CORTO.get(p, p) for p in str(m).split()))
+
+
 def fig_tendencia(men: pd.DataFrame):
+    x = mes_corto(men["mes"])
+    con_texto = len(men) <= 6  # con muchos meses las etiquetas en barras se amontonan
     fig = go.Figure()
-    fig.add_bar(x=men["mes"], y=men["carta"], name="Papel carta", marker_color=AZUL,
-                text=men["carta"].map(lambda v: fmt(v, 1) if v % 1 else fmt(v)),
-                textposition="outside")
-    fig.add_bar(x=men["mes"], y=men["oficio"], name="Papel oficio", marker_color=AZUL_CLARO,
-                text=men["oficio"].map(fmt), textposition="outside")
-    fig.add_scatter(x=men["mes"], y=men["casos"], name="Casos", yaxis="y2", mode="lines+markers+text",
-                    line=dict(color=VERDE, width=2.5), marker=dict(size=8),
+    fig.add_bar(x=x, y=men["carta"], name="Papel carta", marker_color=AZUL,
+                text=men["carta"].map(fmt_r) if con_texto else None, textposition="outside",
+                hovertemplate="%{x}<br>Papel carta: %{y} resmas<extra></extra>")
+    fig.add_bar(x=x, y=men["oficio"], name="Papel oficio", marker_color=AZUL_CLARO,
+                text=men["oficio"].map(fmt_r) if con_texto else None, textposition="outside",
+                hovertemplate="%{x}<br>Papel oficio: %{y} resmas<extra></extra>")
+    fig.add_scatter(x=x, y=men["casos"], name="Casos", yaxis="y2", mode="lines+markers+text",
+                    line=dict(color=VERDE, width=2.5), marker=dict(size=7),
                     text=men["casos"], textposition="top center",
-                    textfont=dict(color=VERDE, size=11))
-    ymax = max(men[["carta", "oficio"]].max().max() * 1.3, 1)
-    fig.update_layout(barmode="group", bargap=0.35,
-                      yaxis=dict(title="Resmas", range=[0, ymax], gridcolor="#EEF1F5"),
+                    textfont=dict(color=VERDE, size=11),
+                    hovertemplate="%{x}<br>Casos: %{y}<extra></extra>")
+    ymax = max(men[["carta", "oficio"]].max().max() * 1.25, 1)
+    fig.update_layout(barmode="group", bargap=0.3, bargroupgap=0.08,
+                      xaxis=dict(tickangle=0, type="category"),
+                      yaxis=dict(title="Resmas", range=[0, ymax], gridcolor="#E6EAF0"),
                       yaxis2=dict(title="Casos", overlaying="y", side="right", showgrid=False,
-                                  range=[0, max(men["casos"].max() * 1.4, 1)]))
+                                  tickformat="d", range=[0, max(men["casos"].max() * 1.35, 1)]))
     return fig
 
 
 def fig_donut(carta, oficio):
     total = carta + oficio
     fig = go.Figure(go.Pie(labels=["Papel carta", "Papel oficio"], values=[carta, oficio],
-                           hole=0.62, marker=dict(colors=[AZUL, AZUL_CLARO],
+                           hole=0.64, marker=dict(colors=[AZUL, AZUL_CLARO],
                                                   line=dict(color="#fff", width=2)),
-                           sort=False, textinfo="none",
+                           sort=False, textinfo="none", domain=dict(x=[0.02, 0.98], y=[0.02, 0.98]),
                            hovertemplate="%{label}: %{value} resmas (%{percent})<extra></extra>"))
-    fig.add_annotation(text=f"<span style='font-size:26px'><b>{fmt(total, 1) if total % 1 else fmt(total)}</b></span>"
+    fig.add_annotation(text=f"<span style='font-size:24px'><b>{fmt_r(total)}</b></span>"
                             f"<br>resmas<br>entregadas", showarrow=False, font=dict(size=12))
     fig.update_layout(showlegend=False)
     return fig
@@ -184,56 +215,61 @@ def fig_donut(carta, oficio):
 
 def leyenda_donut(carta, oficio):
     total = carta + oficio or 1
-    html = ""
+    html = "<div style='padding-top:40px'>"
     for nombre, val, color in [("Papel carta", carta, AZUL), ("Papel oficio", oficio, AZUL_CLARO)]:
-        html += (f"<div style='display:flex;gap:10px;margin:18px 0'><div style='width:16px;height:16px;"
-                 f"background:{color};border-radius:3px;margin-top:2px'></div><div style='font-size:13px'>"
-                 f"{nombre}<br><b>{fmt(val, 1) if val % 1 else fmt(val)} ({fmt(val / total * 100)}%)</b></div></div>")
-    return html
+        html += (f"<div style='display:flex;gap:10px;margin:0 0 22px 0'><div style='min-width:16px;height:16px;"
+                 f"background:{color};border-radius:3px;margin-top:2px'></div><div style='font-size:14px'>"
+                 f"{nombre}<br><b style='font-size:16px'>{fmt_r(val)}</b> "
+                 f"<span style='color:{GRIS_TXT}'>({fmt(val / total * 100)}%)</span></div></div>")
+    return html + "</div>"
 
 
-def fig_barras_h(df: pd.DataFrame, etiqueta: str, apiladas=True, alto_barra=None):
-    """Barras horizontales carta + oficio con el total al final (estilo Top 5)."""
+def fig_barras_h(df: pd.DataFrame, etiqueta: str):
+    """Barras horizontales apiladas carta + oficio con el total al final (estilo Top 5)."""
     d = df.iloc[::-1]
     fig = go.Figure()
-    fig.add_bar(y=d[etiqueta], x=d["carta"], orientation="h", name="Papel carta", marker_color=AZUL,
-                text=d["carta"].map(lambda v: fmt(v, 1) if v % 1 else fmt(v)),
-                textposition="inside", insidetextanchor="middle", textfont=dict(color="#fff"))
-    fig.add_bar(y=d[etiqueta], x=d["oficio"], orientation="h", name="Papel oficio",
-                marker_color=AZUL_CLARO, text=d["oficio"].map(lambda v: fmt(v) if v else ""),
-                textposition="inside" if apiladas else "outside", insidetextanchor="middle",
-                textfont=dict(color=AZUL_OSC))
-    if apiladas:
-        fig.add_scatter(y=d[etiqueta], x=d["total"], mode="text", showlegend=False,
-                        text=d["total"].map(lambda v: f"<b>{fmt(v, 1) if v % 1 else fmt(v)}</b>"),
-                        textposition="middle right", hoverinfo="skip")
-    xmax = (d["total"].max() if apiladas else d[["carta", "oficio"]].max().max()) * 1.18
-    fig.update_layout(barmode="stack" if apiladas else "group", bargap=0.35,
+    comunes = dict(orientation="h", textposition="inside", insidetextanchor="middle", textangle=0,
+                   cliponaxis=False)
+    fig.add_bar(y=d[etiqueta], x=d["carta"], name="Papel carta", marker_color=AZUL,
+                text=d["carta"].map(lambda v: fmt_r(v) if v else ""), textfont=dict(color="#fff"),
+                hovertemplate="%{y}<br>Papel carta: %{x} resmas<extra></extra>", **comunes)
+    fig.add_bar(y=d[etiqueta], x=d["oficio"], name="Papel oficio", marker_color=AZUL_CLARO,
+                text=d["oficio"].map(lambda v: fmt_r(v) if v else ""), textfont=dict(color=AZUL_OSC),
+                hovertemplate="%{y}<br>Papel oficio: %{x} resmas<extra></extra>", **comunes)
+    fig.add_scatter(y=d[etiqueta], x=d["total"], mode="text", showlegend=False, cliponaxis=False,
+                    text=d["total"].map(lambda v: f"  <b>{fmt_r(v)}</b>"),
+                    textposition="middle right", hoverinfo="skip")
+    xmax = d["total"].max() * 1.15
+    fig.update_layout(barmode="stack", bargap=0.38,
                       xaxis=dict(visible=False, range=[0, max(xmax, 1)]),
-                      yaxis=dict(ticksuffix="  ", automargin=True))
+                      yaxis=dict(ticksuffix="   ", automargin=True))
     return fig
 
 
 def fig_gauge(dias, maximo, color):
-    valor = min(dias, maximo) if np.isfinite(dias) else maximo
+    finito = bool(np.isfinite(dias))
     fig = go.Figure(go.Indicator(
-        mode="gauge", value=valor,
+        mode="gauge+number", value=dias if finito else maximo,
+        number=dict(font=dict(size=26, color=AZUL_OSC), valueformat=",.0f",
+                    suffix="" if finito else "+"),
         gauge=dict(axis=dict(range=[0, maximo], visible=False), bar=dict(color=color, thickness=1),
-                   bgcolor="#E6EAF0", borderwidth=0, shape="angular")))
-    texto = fmt(dias) if np.isfinite(dias) else "∞"
-    fig.add_annotation(x=0.5, y=0.08, text=f"<span style='font-size:24px;color:{AZUL_OSC}'><b>{texto}</b></span>",
-                       showarrow=False)
-    fig.update_layout(height=120, margin=dict(l=12, r=12, t=8, b=0), paper_bgcolor="rgba(0,0,0,0)")
+                   bgcolor="#E6EAF0", borderwidth=0, shape="angular"),
+        domain=dict(x=[0, 1], y=[0, 1])))
+    fig.update_layout(height=130, margin=dict(l=18, r=18, t=12, b=0), paper_bgcolor="rgba(0,0,0,0)",
+                      separators=",.", font=dict(family=FUENTE))
     return fig
 
 
 def fig_evolucion(evo: pd.DataFrame):
     fig = go.Figure()
-    for col, color in [("Papel carta", AZUL), ("Papel oficio", AZUL_CLARO)]:
+    for col, color, relleno in [("Papel carta", AZUL, "rgba(31,78,140,.18)"),
+                                ("Papel oficio", AZUL_CLARO, "rgba(141,184,240,.35)")]:
         fig.add_scatter(x=evo["fecha"], y=evo[col], name=col, mode="lines",
-                        line=dict(color=color, width=2.5, shape="hv"), fill="tozeroy")
-    fig.update_layout(yaxis=dict(title="Resmas disponibles", gridcolor="#EEF1F5", rangemode="tozero"),
-                      xaxis=dict(gridcolor="#EEF1F5"))
+                        line=dict(color=color, width=2.5, shape="hv"), fill="tozeroy",
+                        fillcolor=relleno,
+                        hovertemplate="%{x|%d/%m/%Y}<br>" + col + ": %{y} resmas<extra></extra>")
+    fig.update_layout(yaxis=dict(title="Resmas disponibles", gridcolor="#E6EAF0", rangemode="tozero"),
+                      xaxis=dict(gridcolor="#E6EAF0", tickformat="%d/%m", dtick="M1", tickangle=0))
     return fig
 
 
@@ -367,115 +403,127 @@ with tabs[0]:
 
     n_dep_tot = df_total["dependencia"].nunique()
     n_uan_tot = df_total["uan"].nunique()
-    c = st.columns([1, 1, 1, 1, 1, 1, 1, 1.05])
+
+    # --- Fila 1: indicadores (2 filas de 4 para que respiren) ---
+    c = st.columns(4, gap="small")
     kpi(c[0], "📋", "Casos atendidos", fmt(df["caso"].nunique()), fmt_var(var_mes("casos")))
-    kpi(c[1], "📄", "Resmas carta entregadas", fmt(df["carta"].sum(), 1 if df["carta"].sum() % 1 else 0),
+    kpi(c[1], "📄", "Resmas carta entregadas", fmt_r(df["carta"].sum()),
         fmt_var(var_mes("carta"), invertir=True))
-    kpi(c[2], "📃", "Resmas oficio entregadas", fmt(df["oficio"].sum()), fmt_var(var_mes("oficio"), invertir=True))
-    kpi(c[3], "🗂️", "Total resmas entregadas", fmt(df["total"].sum(), 1 if df["total"].sum() % 1 else 0),
+    kpi(c[2], "📃", "Resmas oficio entregadas", fmt_r(df["oficio"].sum()),
+        fmt_var(var_mes("oficio"), invertir=True))
+    kpi(c[3], "🗂️", "Total resmas entregadas", fmt_r(df["total"].sum()),
         f"{fmt(df['total'].sum() * proc.HOJAS_POR_RESMA)} hojas")
-    kpi(c[4], "⏱️", "Promedio mensual (resmas)", fmt(men["total"].mean(), 1),
-        f"{fmt(len(men))} meses con datos")
-    kpi(c[5], "🏢", "Dependencias atendidas", fmt(df["dependencia"].nunique()), f"de {n_dep_tot}")
-    kpi(c[6], "👥", "UAN atendidas", fmt(df["uan"].nunique()), f"de {n_uan_tot}")
-    c[7].markdown("<div class='quote'>❝ Datos que<br>imprimen<br>eficiencia ❞</div>", unsafe_allow_html=True)
+    st.markdown("<div style='height:10px'></div>", unsafe_allow_html=True)
+    c = st.columns(4, gap="small")
+    kpi(c[0], "📈", "Promedio mensual", fmt(men["total"].mean(), 1),
+        f"resmas · {fmt(len(men))} meses con datos")
+    kpi(c[1], "🏢", "Dependencias atendidas", fmt(df["dependencia"].nunique()), f"de {n_dep_tot} registradas")
+    kpi(c[2], "👥", "UAN atendidas", fmt(df["uan"].nunique()), f"de {n_uan_tot} registradas")
+    c[3].markdown("<div class='quote'>❝ Datos que imprimen eficiencia ❞</div>", unsafe_allow_html=True)
 
-    st.write("")
-    c1, c2, c3 = st.columns([1.35, 1.05, 1])
-    with c1, st.container(border=True):
-        titulo("Tendencia mensual de consumo (resmas y casos)")
-        mostrar_fig(fig_tendencia(men), 270)
-    with c2, st.container(border=True):
-        titulo("Distribución del consumo por tipo de insumo", f"({periodo_txt})")
-        a, b = st.columns([1.3, 1])
-        with a:
-            mostrar_fig(fig_donut(df["carta"].sum(), df["oficio"].sum()), 250)
-        b.markdown(leyenda_donut(df["carta"].sum(), df["oficio"].sum()), unsafe_allow_html=True)
-    with c3, st.container(border=True):
-        titulo("Consumo por sede", f"({periodo_txt})")
-        sede_df = proc.top_n(df, "sede", 0)
-        sede_df["sede"] = sede_df["sede"].str.replace(r" \(.*\)", "", regex=True)
-        mostrar_fig(fig_barras_h(sede_df, "sede", apiladas=False), 250)
-
-    c1, c2, c3 = st.columns([1.35, 1.05, 1])
-    with c1, st.container(border=True):
-        titulo("Top 5 dependencias del usuario (resmas entregadas)")
-        mostrar_fig(fig_barras_h(proc.top_n(df, "dependencia", 5), "dependencia"), 250)
-    with c2, st.container(border=True):
-        titulo("Top 5 UAN con mayor consumo (resmas entregadas)")
-        mostrar_fig(fig_barras_h(proc.top_n(df, "uan", 5), "uan"), 250)
-    with c3, st.container(border=True):
-        titulo("Evolución del inventario disponible")
-        mostrar_fig(fig_evolucion(proc.evolucion_inventario(df_total, ing_carta, ing_oficio)), 250)
-
-    c1, c2, c3 = st.columns([1.35, 1.05, 1])
-    with c1, st.container(border=True):
-        titulo("Estado actual del inventario")
-        g = st.columns(3)
-        items = [("Papel carta", "📚", inv.iloc[0]["actual"], inv.iloc[0]["cobertura_dias"]),
-                 ("Papel oficio", "📚", inv.iloc[1]["actual"], inv.iloc[1]["cobertura_dias"]),
-                 ("Total papel", "🖨️", inv_total["actual"], inv_total["cobertura_dias"])]
-        max_gauge = max(365, *[d for *_, d in items if np.isfinite(d)])
-        for col, (nom, ico, act, dias) in zip(g, items):
-            estado, color = proc.clasificar_cobertura(dias)
-            with col:
-                st.markdown(f"<div style='font-weight:700;color:{AZUL_OSC}'>{nom}</div>"
-                            f"<div style='text-align:center'><span style='font-size:20px'>{ico}</span> "
-                            f"<b style='font-size:22px'>{fmt(act, 1) if act % 1 else fmt(act)}</b>"
-                            f"<br><span style='font-size:12px;color:{GRIS_TXT}'>resmas</span></div>",
-                            unsafe_allow_html=True)
-                gfig = fig_gauge(dias, max_gauge, color)
-                try:
-                    st.plotly_chart(gfig, config={"displayModeBar": False}, width="stretch", key=_clave())
-                except TypeError:
-                    st.plotly_chart(gfig, config={"displayModeBar": False}, use_container_width=True,
-                                    key=_clave())
-                st.markdown(f"<div style='text-align:center;font-size:12px;color:{GRIS_TXT};margin-top:-14px'>"
-                            f"días de cobertura</div><div style='text-align:center;margin-top:6px'>"
-                            f"<span class='badge' style='background:{color}'>{estado}</span></div>",
-                            unsafe_allow_html=True)
+    def grafico_gauge(dias, maximo, color):
+        gfig = fig_gauge(dias, maximo, color)
+        try:
+            st.plotly_chart(gfig, config={"displayModeBar": False}, width="stretch", key=_clave())
+        except TypeError:
+            st.plotly_chart(gfig, config={"displayModeBar": False}, use_container_width=True, key=_clave())
 
     def tabla_proyeccion():
         filas = list(inv.to_dict("records")) + [inv_total]
-        html = ("<table class='proy'><tr><th>Insumo</th><th>Prom. mensual</th><th>Próx. 3 meses</th>"
-                "<th>Inventario actual</th><th>Inventario proyectado</th></tr>")
+        html = ("<table class='proy'><tr><th>Insumo</th><th>Prom.<br>mensual</th><th>Próx.<br>3 meses</th>"
+                "<th>Inventario<br>actual</th><th>Inventario<br>proyectado</th></tr>")
         for r in filas:
             color = ROJO if r["proyectado"] < 0 else VERDE
-            html += (f"<tr><td>{r['insumo']}</td><td>{fmt(r['prom_mensual'])}</td>"
-                     f"<td>{fmt(r['prox_3_meses'])}</td><td>{fmt(r['actual'], 1) if r['actual'] % 1 else fmt(r['actual'])}</td>"
+            negrita = "font-weight:700;" if r["insumo"].startswith("Total") else ""
+            html += (f"<tr style='{negrita}'><td>{r['insumo']}</td><td>{fmt(r['prom_mensual'])}</td>"
+                     f"<td>{fmt(r['prox_3_meses'])}</td><td>{fmt_r(r['actual'])}</td>"
                      f"<td style='color:{color};font-weight:700'>{fmt(r['proyectado'])}</td></tr>")
         return html + "</table>"
 
+    # --- Fila 2: tendencia + distribución ---
+    st.markdown("<div style='height:6px'></div>", unsafe_allow_html=True)
+    c1, c2 = st.columns([1.9, 1], gap="medium")
+    with c1, st.container(border=True):
+        titulo("Tendencia mensual de consumo", "Resmas entregadas (barras) y casos atendidos (línea)")
+        mostrar_fig(fig_tendencia(men), 330)
     with c2, st.container(border=True):
-        titulo("Proyección de consumo (próximos 3 meses)")
-        st.markdown(tabla_proyeccion(), unsafe_allow_html=True)
-        menor = inv.loc[inv["cobertura_dias"].idxmin()]
-        meses_rest = menor["cobertura_dias"] / 30
-        st.markdown(f"<div class='nota'>ℹ️ Con el consumo de los últimos {ventana} días, el "
-                    f"<b>{menor['insumo'].lower()}</b> se agotaría en ~<b>{fmt(meses_rest, 1)} meses</b>. "
-                    f"Se recomienda iniciar proceso de compra cuando la cobertura sea ≤ 60 días.</div>",
-                    unsafe_allow_html=True)
+        titulo("Distribución por tipo de insumo", periodo_txt)
+        a, b = st.columns([1.25, 1])
+        with a:
+            mostrar_fig(fig_donut(df["carta"].sum(), df["oficio"].sum()), 260, leyenda=False)
+        b.markdown(leyenda_donut(df["carta"].sum(), df["oficio"].sum()), unsafe_allow_html=True)
 
+    # --- Fila 3: rankings ---
+    c1, c2, c3 = st.columns(3, gap="medium")
+    with c1, st.container(border=True):
+        titulo("Top 5 dependencias", "Resmas entregadas")
+        mostrar_fig(fig_barras_h(proc.top_n(df, "dependencia", 5), "dependencia"), 270)
+    with c2, st.container(border=True):
+        titulo("Top 5 UAN con mayor consumo", "Resmas entregadas")
+        mostrar_fig(fig_barras_h(proc.top_n(df, "uan", 5), "uan"), 270)
     with c3, st.container(border=True):
+        titulo("Consumo por sede", "Resmas entregadas")
+        sede_df = proc.top_n(df, "sede", 0)
+        sede_df["sede"] = sede_df["sede"].str.replace(r" \(.*\)", "", regex=True)
+        mostrar_fig(fig_barras_h(sede_df, "sede"), 270)
+
+    # --- Fila 4: inventario + alertas ---
+    c1, c2 = st.columns([1.5, 1], gap="medium")
+    with c1, st.container(border=True):
+        titulo("Estado actual del inventario", "Días de cobertura al ritmo de consumo actual")
+        items = [("Papel carta", inv.iloc[0]["actual"], inv.iloc[0]["cobertura_dias"]),
+                 ("Papel oficio", inv.iloc[1]["actual"], inv.iloc[1]["cobertura_dias"]),
+                 ("Total papel", inv_total["actual"], inv_total["cobertura_dias"])]
+        max_gauge = max(365, *[d for *_, d in items if np.isfinite(d)])
+        g = st.columns(3, gap="medium")
+        for col, (nom, act, dias) in zip(g, items):
+            estado, color = proc.clasificar_cobertura(dias)
+            with col:
+                st.markdown(f"<div style='text-align:center;min-height:62px'>"
+                            f"<div style='font-weight:700;color:{AZUL_OSC};font-size:14px'>{nom}</div>"
+                            f"<div style='font-size:22px;font-weight:700;white-space:nowrap'>{fmt_r(act)}"
+                            f" <span style='font-size:12px;font-weight:400;color:{GRIS_TXT}'>resmas</span>"
+                            f"</div></div>", unsafe_allow_html=True)
+                grafico_gauge(dias, max_gauge, color)
+                st.markdown(f"<div style='text-align:center;font-size:12px;color:{GRIS_TXT}'>días de cobertura"
+                            f"</div><div style='text-align:center;margin:6px 0 4px'>"
+                            f"<span class='badge' style='background:{color}'>{estado}</span></div>",
+                            unsafe_allow_html=True)
+
+    with c2, st.container(border=True):
         titulo("Alertas y recomendaciones")
         html = ""
         for r in inv.to_dict("records"):
             estado, _ = proc.clasificar_cobertura(r["cobertura_dias"])
             dias_txt = fmt(r["cobertura_dias"]) if np.isfinite(r["cobertura_dias"]) else "∞"
             if estado == "CRÍTICO":
-                clase, ic, msg = "a-rojo", "⚠️", "Se recomienda generar solicitud de compra de inmediato."
+                clase, ic, msg = "a-rojo", "⚠️", "Generar solicitud de compra de inmediato."
             elif estado == "ATENCIÓN":
                 clase, ic, msg = "a-amar", "⚠️", "Planear la solicitud de compra en las próximas semanas."
             else:
                 clase, ic, msg = "a-verde", "✅", "Inventario en nivel óptimo."
-            html += (f"<div class='alerta {clase}'><div class='ic'>{ic}</div><div><b>{r['insumo']}</b><br>"
-                     f"Cobertura: <b>{dias_txt} días</b> · Quedan {fmt(r['actual'], 1) if r['actual'] % 1 else fmt(r['actual'])} resmas<br>{msg}</div></div>")
+            html += (f"<div class='alerta {clase}'><div class='ic'>{ic}</div><div><b>{r['insumo']}</b> · "
+                     f"{dias_txt} días de cobertura<br>Quedan {fmt_r(r['actual'])} resmas. {msg}</div></div>")
         top_dep = proc.top_n(df, "dependencia", 1)
         if not top_dep.empty:
             t = top_dep.iloc[0]
             html += (f"<div class='alerta a-azul'><div class='ic'>📊</div><div><b>Mayor consumo</b><br>"
-                     f"{t['dependencia']}: {fmt(t['total'])} resmas en {fmt(t['casos'])} casos.</div></div>")
+                     f"{t['dependencia']}: {fmt_r(t['total'])} resmas en {fmt(t['casos'])} casos.</div></div>")
+        menor = inv.loc[inv["cobertura_dias"].idxmin()]
+        html += (f"<div class='alerta a-azul'><div class='ic'>ℹ️</div><div>Con el consumo de los últimos "
+                 f"{ventana} días, el <b>{menor['insumo'].lower()}</b> alcanza para ~<b>"
+                 f"{fmt(menor['cobertura_dias'] / 30, 1)} meses</b>. Iniciar compra cuando la cobertura "
+                 f"sea ≤ 60 días.</div></div>")
         st.markdown(html, unsafe_allow_html=True)
+
+    # --- Fila 5: proyección + evolución ---
+    c1, c2 = st.columns([1, 1.2], gap="medium")
+    with c1, st.container(border=True):
+        titulo("Proyección de consumo", "Próximos 3 meses")
+        st.markdown(tabla_proyeccion(), unsafe_allow_html=True)
+    with c2, st.container(border=True):
+        titulo("Evolución del inventario disponible", "Resmas en bodega después de cada entrega")
+        mostrar_fig(fig_evolucion(proc.evolucion_inventario(df_total, ing_carta, ing_oficio)), 260)
 
 # ============================================================================
 # 2. CONSUMO
@@ -540,17 +588,22 @@ for tab, col_g, nombre in [(tabs[3], "dependencia", "Dependencia"), (tabs[4], "u
         if rk.empty:
             st.info(f"No hay entregas a {nombre.lower()}s con los filtros actuales.")
             continue
-        c1, c2 = st.columns([1.4, 1])
+        c1, c2 = st.columns([1.3, 1], gap="medium")
         with c1, st.container(border=True):
             n = (st.slider("Mostrar top", 5, len(rk), min(15, len(rk)), key=f"top_{col_g}")
                  if len(rk) > 5 else len(rk))
             titulo(f"Top {n} {nombre.lower()}s por resmas entregadas")
-            mostrar_fig(fig_barras_h(rk.head(n), col_g), 32 * n + 80)
+            mostrar_fig(fig_barras_h(rk.head(n), col_g), 34 * n + 90)
         with c2, st.container(border=True):
             titulo(f"Ranking completo ({len(rk)})")
             mostrar_tabla(rk.rename(columns={col_g: nombre, "carta": "Carta", "oficio": "Oficio",
                                              "total": "Total", "casos": "Casos"}),
-                          height=min(35 * len(rk) + 40, 32 * n + 80))
+                          height=min(35 * len(rk) + 40, 34 * n + 170),
+                          column_config={nombre: st.column_config.TextColumn(width="medium"),
+                                         "Carta": st.column_config.NumberColumn(width="small"),
+                                         "Oficio": st.column_config.NumberColumn(width="small"),
+                                         "Total": st.column_config.NumberColumn(width="small"),
+                                         "Casos": st.column_config.NumberColumn(width="small")})
 
 # ============================================================================
 # 6. INVENTARIO
