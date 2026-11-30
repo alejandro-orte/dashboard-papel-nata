@@ -539,7 +539,7 @@ def pantalla_toner(archivo_t):
         c[3].markdown("<div class='quote'>❝ Cada página cuenta ❞</div>", unsafe_allow_html=True)
 
         st.markdown("<div style='height:6px'></div>", unsafe_allow_html=True)
-        c1, c2, c3 = st.columns([1, 1, 1.3], gap="medium")
+        c1, c2 = st.columns([1, 1.4], gap="medium")
         with c1, st.container(border=True):
             titulo("Estado del tóner", "Impresoras por nivel (color más bajo en las de color)")
             est = tn.conteo_estados(imp)
@@ -560,21 +560,6 @@ def pantalla_toner(archivo_t):
                          f"<div style='font-size:13px'>{r['estado'].capitalize()} <b>{r['impresoras']}</b></div></div>")
             b.markdown(html + "</div>", unsafe_allow_html=True)
         with c2, st.container(border=True):
-            titulo("Páginas por edificio", "Simples y a doble cara")
-            e = tn.por_edificio(con_lect).iloc[::-1]
-            f = go.Figure()
-            f.add_bar(y=e["edificio"], x=e["paginas"] - e["duplex"], name="Simple", orientation="h",
-                      marker_color=AZUL, hovertemplate="%{y}<br>Simple: %{x:,.0f}<extra></extra>")
-            f.add_bar(y=e["edificio"], x=e["duplex"], name="Dúplex", orientation="h", marker_color=AZUL_CLARO,
-                      hovertemplate="%{y}<br>Dúplex: %{x:,.0f}<extra></extra>")
-            f.add_scatter(y=e["edificio"], x=e["paginas"], mode="text", showlegend=False, cliponaxis=False,
-                          text=e["paginas"].map(lambda v: f"  <b>{fmt(v)}</b>"), textposition="middle right",
-                          hoverinfo="skip")
-            f.update_layout(barmode="stack", bargap=0.4,
-                            xaxis=dict(visible=False, range=[0, max(e["paginas"].max() * 1.3, 1)]),
-                            yaxis=dict(ticksuffix="  ", automargin=True))
-            mostrar_fig(f, 270)
-        with c3, st.container(border=True):
             titulo("Top 10 impresoras con más páginas", "En el periodo de lectura")
             t10 = con_lect.nlargest(10, "paginas").iloc[::-1]
             f = go.Figure(go.Bar(y=t10["nombre"], x=t10["paginas"], orientation="h", marker_color=AZUL,
@@ -899,12 +884,11 @@ with tabs[0]:
     kpi(c[3], "🗂️", "Total resmas", fmt_r(df["total"].sum()),
         f"entregadas · {fmt(df['total'].sum() * proc.HOJAS_POR_RESMA)} hojas")
     st.markdown("<div style='height:10px'></div>", unsafe_allow_html=True)
-    c = st.columns(4, gap="small")
+    c = st.columns(3, gap="small")
     kpi(c[0], "📈", "Promedio mensual", fmt(men["total"].mean(), 1),
         f"resmas · {fmt(len(men))} meses con datos")
     kpi(c[1], "🏢", "Dependencias", fmt(df["dependencia"].nunique()), f"atendidas de {n_dep_tot}")
     kpi(c[2], "👥", "UAN", fmt(df["uan"].nunique()), f"atendidas de {n_uan_tot}")
-    c[3].markdown("<div class='quote'>❝ Datos que imprimen eficiencia ❞</div>", unsafe_allow_html=True)
 
     def grafico_gauge(dias, maximo, color):
         gfig = fig_gauge(dias, maximo, color)
